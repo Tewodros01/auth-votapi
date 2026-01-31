@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   UseGuards,
@@ -51,5 +52,10 @@ export class PollsController {
   @UseGuards(JwtAuthGuard)
   remove(@Param('id') id: string, @GetUser('userId') userId: number) {
     return this.pollsService.remove(+id, userId);
+  }
+
+  @Get(':id/report')
+  getReport(@Param('id', ParseIntPipe) id: number) {
+    return this.pollsService.getPollReport(id);
   }
 }

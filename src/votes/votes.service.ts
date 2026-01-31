@@ -1,26 +1,42 @@
-import { Injectable } from '@nestjs/common';
-import { CreateVoteDto } from './dto/create-vote.dto';
-import { UpdateVoteDto } from './dto/update-vote.dto';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class VotesService {
-  create(createVoteDto: CreateVoteDto) {
-    return 'This action adds a new vote';
-  }
+  constructor(private prisma: PrismaService) {}
 
-  findAll() {
-    return `This action returns all votes`;
-  }
+  async castVote(pollId: number, optionId: number, userId: number) {
+    const poll = await this.prisma.poll.findUnique({
+      where: { id: pollId },
+      include: { options: true },
+    });
 
-  findOne(id: number) {
-    return `This action returns a #${id} vote`;
-  }
+    if (!poll || poll.isDeleted) throw new NotFoundException('Poll not found');
+    if (poll.status !== 'ACTIVE')
+      throw new BadRequestException('This poll is not accepting votes');
 
-  update(id: number, updateVoteDto: UpdateVoteDto) {
-    return `This action updates a #${id} vote`;
-  }
+    const optionExists = poll.options.some((opt) => opt.id === optionId);
+    if (!optionExists)
+      throw new BadRequestException('This option does not belong to this poll');
 
-  remove(id: number) {
-    return `This action removes a #${id} vote`;
+    try {
+      return await this.prisma.vote.create({
+        data: {
+          pollId,
+          optionId,
+          userId,
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('You have already voted on this poll');
+      }
+      throw error;
+    }
   }
 }

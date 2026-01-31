@@ -62,18 +62,18 @@ export class PollsService {
 
     if (!poll) throw new NotFoundException(`Poll with ID ${id} not found`);
 
-    // Ownership check: Ensure only the creator can edit
     if (poll.createdById !== userId) {
-      throw new ForbiddenException(
-        'You do not have permission to edit this poll',
-      );
+      throw new ForbiddenException('Unauthorized');
     }
 
-    const { createdById, options: _options, ...updateData } = updatePollDto;
+    const { question, status } = updatePollDto;
 
     return this.prisma.poll.update({
       where: { id },
-      data: updateData,
+      data: {
+        ...(question && { question }),
+        ...(status && { status }),
+      },
     });
   }
 
@@ -92,5 +92,45 @@ export class PollsService {
       where: { id },
       data: { isDeleted: true },
     });
+  }
+
+  async getPollReport(id: number) {
+    const poll = await this.prisma.poll.findUnique({
+      where: { id, isDeleted: false },
+      include: {
+        _count: {
+          select: { votes: true },
+        },
+        options: {
+          include: {
+            _count: {
+              select: { votes: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!poll) throw new NotFoundException('Poll not found');
+
+    const totalVotes = poll._count.votes;
+
+    const maxVotes = Math.max(...poll.options.map((o) => o._count.votes));
+
+    const results = poll.options.map((option) => ({
+      option: option.text,
+      count: option._count.votes,
+      percentage:
+        totalVotes > 0
+          ? ((option._count.votes / totalVotes) * 100).toFixed(2) + '%'
+          : '0%',
+      isWinning: totalVotes > 0 && option._count.votes === maxVotes,
+    }));
+
+    return {
+      question: poll.question,
+      totalVotes,
+      results: results,
+    };
   }
 }
