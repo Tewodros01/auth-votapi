@@ -12,9 +12,7 @@ export const GetUser = createParamDecorator(
     ctx: ExecutionContext,
   ): ActiveUser | ActiveUser[keyof ActiveUser] | undefined => {
     const request = ctx.switchToHttp().getRequest<{ user: ActiveUser }>();
-
     const user: ActiveUser | undefined = request.user;
-
     if (data && user) {
       return user[data];
     }

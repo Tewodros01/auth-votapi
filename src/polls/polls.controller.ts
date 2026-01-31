@@ -4,13 +4,12 @@ import {
   Delete,
   Get,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { GetUser } from '../auth/decorators/get-user.decorator';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { GetUser } from 'src/auth/decorators/get-user.decorators';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { CreatePollDto } from './dto/create-poll.dto';
 import { UpdatePollDto } from './dto/update-poll.dto';
 import { PollsService } from './polls.service';
@@ -52,10 +51,5 @@ export class PollsController {
   @UseGuards(JwtAuthGuard)
   remove(@Param('id') id: string, @GetUser('userId') userId: number) {
     return this.pollsService.remove(+id, userId);
-  }
-
-  @Get(':id/report')
-  getReport(@Param('id', ParseIntPipe) id: number) {
-    return this.pollsService.getPollReport(id);
   }
 }

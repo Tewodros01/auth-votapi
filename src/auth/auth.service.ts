@@ -6,9 +6,9 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Prisma } from 'generated/prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
-import { JwtPayload } from './strategies/jwt.strategy';
+import { JwtPayload } from './strategies/jwt-strategy';
 
 @Injectable()
 export class AuthService {
@@ -18,14 +18,18 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const salt = await bcrypt.genSalt();
-    const hashedPassword = await bcrypt.hash(dto.password, salt);
+    const hashPassword = await bcrypt.hash(dto.password, 10);
 
     try {
       const user = await this.prisma.user.create({
         data: {
           ...dto,
-          password: hashedPassword,
+          password: hashPassword,
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
         },
       });
 
@@ -33,24 +37,31 @@ export class AuthService {
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-          throw new ConflictException('Email already exists');
+          throw new ConflictException('Email already exits');
         }
       }
       throw error;
     }
   }
 
-  async login(email: string, pass: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+  async login(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
 
-    if (!user || !(await bcrypt.compare(pass, user.password))) {
-      throw new UnauthorizedException('Invalid credentials');
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      throw new UnauthorizedException('Invalid credential');
     }
 
     const payload: JwtPayload = { sub: user.id, email: user.email };
 
     return {
       access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
     };
   }
 }

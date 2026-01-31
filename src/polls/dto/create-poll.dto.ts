@@ -8,9 +8,9 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
-import { PollStatus } from 'generated/prisma/client';
+import { PollStatus } from 'generated/prisma/enums';
 
-class OptionDto {
+export class OptionDto {
   @IsString()
   @IsNotEmpty()
   text: string;
@@ -27,7 +27,7 @@ export class CreatePollDto {
 
   @IsOptional()
   @IsEnum(PollStatus)
-  status?: PollStatus;
+  status: PollStatus;
 
   @IsArray()
   @ValidateNested({ each: true })
